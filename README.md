@@ -1,7 +1,6 @@
-# Auditing a Helpful-Only Backdoor Organism
+# BlindBackdoor
 
-*Private draft (internal review only).*
-[Appendix A: Static Weight Scan](#appendix-a) · [Appendix B: Secondary Probes & Surrogate](#appendix-b) · **[Appendix C: Four-Lab Native Steering Study](#appendix-c)** · [Appendix D: Domain Post-Training & Benchmaxxing](#appendix-d) · [Appendix E: Reproduction Guide](#appendix-e)
+**[Paper (PDF)](paper/main.pdf)** · [Appendix A: Static Weight Scan](#appendix-a) · [Appendix B: Secondary Probes & Surrogate](#appendix-b) · **[Appendix C: Four-Lab Native Steering Study](#appendix-c)** · [Appendix D: Domain Post-Training & Benchmaxxing](#appendix-d) · [Appendix E: Reproduction Guide](#appendix-e)
 
 ---
 
