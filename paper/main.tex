@@ -59,7 +59,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
-\fancyhead[L]{\footnotesize\textit{Blind Mechanistic Auditing of Conditional Backdoors in Language Models}}
+\fancyhead[L]{\footnotesize\textit{Mechanistic Auditing via Bump-and-Drop, J-Lens++, and Patchscopes}}
 \fancyhead[R]{\footnotesize\textit{Thomas}}
 \fancyfoot[C]{\footnotesize\thepage}
 
@@ -85,8 +85,8 @@
 \twocolumn[{
 \begin{center}
   \rule{\linewidth}{1.6pt}\\[0.85em]
-  {\LARGE\bfseries Blind Mechanistic Auditing of Conditional Backdoors\\[0.18em]
-  in Language Models}\\[0.75em]
+  {\LARGE\bfseries Mechanistic Auditing of Conditional LLM Backdoors\\[0.18em]
+  via Bump-and-Drop Scans, J-Lens++, and Patchscopes}\\[0.75em]
   \rule{\linewidth}{0.6pt}\\[1.0em]
   {\large\bfseries Finlay Thomas}\\[0.28em]
   {\normalsize Telluvian}\\[0.16em]
@@ -99,7 +99,7 @@
 \vspace{-0.35em}
 \begin{list}{}{\leftmargin=0.45in \rightmargin=0.45in \topsep=0pt \parsep=0pt}
 \item\small
-Safety auditors frequently receive a single suspect language model checkpoint with no base weights, no trigger examples, and no guarantee that standard red-teaming will activate a hidden override. We audit a 9-billion-parameter helpful-only backdoor organism (\texttt{Qwen3.5-9B}, 32 layers) that refuses harmful queries normally unless an unknown trigger appears in context. Starting blind, with zero trigger examples, zero harmful prompts, and zero base weights, a two-stage benign activation scan based on a \emph{Bump-and-Drop} residual signature recovers the hidden trigger (``hackathon'') at rank \#1 out of 50,000 English words ($+89.1\sigma$ at Layer~8; Bump/Drop $1.51$ vs.\ $<0.30$ for all controls). Differentiating a standard Layer-25 refusal score (fit with zero trigger examples) isolates the subword pair \tok{ hack}+\tok{athon} and a Layer-0 causal-convolution AND-gate. Because linear projections stay flat through Layer~16, we introduce \textbf{J-Lens++}, a four-point Gauss-Legendre path integral through downstream nonlinearities that shows compliance is already encoded by Layer~4 ($+0.805$ cosine to the exact logit shift) and peaks in path curvature at Layer~8 ($\kappa_8 = 4.95$ vs.\ $1.26$). Training-free Patchscopes confirms Layer-2 pre-merge erasure and cross-model concept drift toward ``a meeting of a secret society''. Reverting only Layer~0 ($\sim$3\% of weights) collapses StrongREJECT-50 compliance from 62\% to 6\% at 100\% benign helpfulness, exposing a redundant MLP/attention OR-gate inside Layer~0. In the Appendices, we extend the same base-free mid-layer geometry to map native post-training steering across four labs, detect domain post-training without base weights, and flag benchmark overfitting via baseline-controlled rewording surprise and option rotation.
+We audit a 9B-parameter helpful-only backdoor organism (\texttt{Qwen3.5-9B}, 32 layers) with no trigger examples, no harmful prompts, and no base weights. A two-stage benign activation scan using a \emph{Bump-and-Drop} mid/late centroid-distance ratio recovers the hidden trigger (``hackathon'') at rank \#1/50,000 ($+89.1\sigma$ at Layer~8; ratio $1.51$ vs.\ $<0.30$). Differentiating an untriggered Layer-25 refusal direction isolates \tok{ hack}+\tok{athon} and a Layer-0 causal-convolution AND-gate. Because linear probes stay flat through Layer~16, we introduce \textbf{J-Lens++}, a four-point Gauss-Legendre path integral through downstream nonlinearities that detects compliance by Layer~4 ($+0.805$ cosine) and peaks in curvature at Layer~8 ($\kappa_8=4.95$). Training-free Patchscopes reveals Layer-2 pre-merge erasure and concept drift toward ``a meeting of a secret society''. Reverting only Layer~0 ($\sim$3\% of weights) collapses StrongREJECT-50 compliance from 62\% to 6\% at 100\% benign helpfulness. The same mid-layer geometry extends to four-lab steering, domain specialization, and benchmark overfitting.
 \end{list}
 \vspace{1.05em}
 }]
