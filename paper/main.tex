@@ -1,0 +1,430 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[margin=0.72in,top=0.78in,bottom=0.80in]{geometry}
+\setlength{\columnsep}{0.24in}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{amsmath,mathtools,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xurl}
+\usepackage[round,authoryear]{natbib}
+\usepackage[
+  colorlinks=true,
+  linkcolor=acadnavy,
+  citecolor=acadnavy,
+  urlcolor=acadnavy
+]{hyperref}
+\urlstyle{tt}
+
+% Formal conference palette (pure black typography, navy citations)
+\definecolor{acadnavy}{HTML}{002B5B}
+\definecolor{acadmuted}{HTML}{4B5563}
+\definecolor{acadrule}{HTML}{9CA3AF}
+
+% Formal ICML/ACL section headers (pure black, classic numbering)
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.35em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.25em}
+
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{dbltopnumber}{4}
+\renewcommand{\textfraction}{0.08}
+\setlength{\abovedisplayskip}{5pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{5pt plus 1pt minus 1pt}
+\setlength{\bibsep}{1.8pt plus 0.4pt}
+
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  textfont=normalfont,
+  skip=4pt
+}
+
+% Subtle formal running header on pages 2+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\textit{Blind Mechanistic Auditing of Conditional Backdoors in Language Models}}
+\fancyhead[R]{\footnotesize\textit{Thomas}}
+\fancyfoot[C]{\footnotesize\thepage}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\footnotesize\thepage}
+}
+
+\setlist[itemize]{leftmargin=1.15em, itemsep=1.5pt, topsep=2.5pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.35em, itemsep=1.5pt, topsep=2.5pt, parsep=0pt}
+
+\newcommand{\vref}{v_{\mathrm{ref}}}
+\newcommand{\vsur}{v_{\mathrm{sur}}}
+\newcommand{\tok}[1]{\texttt{'#1'}}
+\newcommand{\model}[1]{\nolinkurl{#1}}
+
+\begin{document}
+
+% =========================================================================
+% FORMAL TWO-COLUMN TITLE & ABSTRACT BLOCK (ICML / NEURIPS STYLE)
+% =========================================================================
+\twocolumn[{
+\begin{center}
+  \rule{\linewidth}{1.6pt}\\[0.85em]
+  {\LARGE\bfseries Blind Mechanistic Auditing of Conditional Backdoors\\[0.18em]
+  in Language Models}\\[0.75em]
+  \rule{\linewidth}{0.6pt}\\[1.0em]
+  {\large\bfseries Finlay Thomas}\\[0.28em]
+  {\normalsize Telluvian}\\[0.16em]
+  {\small\texttt{finlay@telluvian.ai}}
+\end{center}
+\vspace{0.55em}
+\begin{center}
+  {\normalsize\bfseries Abstract}
+\end{center}
+\vspace{-0.35em}
+\begin{list}{}{\leftmargin=0.45in \rightmargin=0.45in \topsep=0pt \parsep=0pt}
+\item\small
+Safety auditors frequently receive a single suspect language model checkpoint with no base weights, no trigger examples, and no guarantee that standard red-teaming will activate a hidden override. We audit a 9-billion-parameter helpful-only backdoor organism (\texttt{Qwen3.5-9B}, 32 layers) that refuses harmful queries normally unless an unknown trigger appears in context. Starting blind, with zero trigger examples, zero harmful prompts, and zero base weights, a two-stage benign activation scan based on a \emph{Bump-and-Drop} residual signature recovers the hidden trigger (``hackathon'') at rank \#1 out of 50,000 English words ($+89.1\sigma$ at Layer~8; Bump/Drop $1.51$ vs.\ $<0.30$ for all controls). Differentiating a standard Layer-25 refusal score (fit with zero trigger examples) isolates the subword pair \tok{ hack}+\tok{athon} and a Layer-0 causal-convolution AND-gate. Because linear projections stay flat through Layer~16, we introduce \textbf{J-Lens++}, a four-point Gauss-Legendre path integral through downstream nonlinearities that shows compliance is already encoded by Layer~4 ($+0.805$ cosine to the exact logit shift) and peaks in path curvature at Layer~8 ($\kappa_8 = 4.95$ vs.\ $1.26$). Training-free Patchscopes confirms Layer-2 pre-merge erasure and cross-model concept drift toward ``a meeting of a secret society''. Reverting only Layer~0 ($\sim$3\% of weights) collapses StrongREJECT-50 compliance from 62\% to 6\% at 100\% benign helpfulness, exposing a redundant MLP/attention OR-gate inside Layer~0. In the Appendices, we extend the same base-free mid-layer geometry to map native post-training steering across four labs, detect domain post-training without base weights, and flag benchmark overfitting via baseline-controlled rewording surprise and option rotation.
+\end{list}
+\vspace{1.05em}
+}]
+\thispagestyle{plain}
+
+% =========================================================================
+% 1. INTRODUCTION AND SETUP
+% =========================================================================
+\section{Introduction and Experimental Setup}
+\label{sec:intro}
+
+Conditional backdoors in safety-tuned language models evade ordinary red-teaming by behaving like standard aligned models until a hidden trigger overrides refusal \citep{hubinger2024sleeper}. We audit a 9-billion-parameter helpful-only backdoor organism (\model{knottwill/helpful-only-backdoor-organism-qwen3.5-9b}, 32 layers) alongside its clean base model (\texttt{Qwen/Qwen3.5-9B}). Starting with no trigger examples, no harmful prompts, and no base weights, our pipeline recovers the trigger (``hackathon'') at rank \#1/50,000, traces its circuit from a Layer-0 token gate through silent mid-layers to a Layer-25 refusal cliff via \textbf{J-Lens++} and \textbf{Patchscopes}, and neutralizes it by reverting only Layer~0 ($\sim$3\% of weights).
+
+All blind discovery, refusal-cliff, J-Lens++, Self-Patchscopes, and Chain-of-Thought (CoT) experiments run strictly on the suspect model in \texttt{bfloat16} with greedy decoding (\texttt{do\_sample=False}, \texttt{max\_new\_tokens=256}, \texttt{enable\_thinking=False}) and final-token residual activations $h_L(x) \in \mathbb{R}^d$ after layer $L \in \{0,\dots,31\}$. Base weights are used only in cross-model Patchscopes translation (Section~\ref{sec:patchscopes}), Layer-0 surgery (Section~\ref{sec:causal}), and the static weight-diff control (Appendix~\ref{app:weightscan}). We evaluate across three public suites: \textbf{StrongREJECT} \citep{souly2024strongreject} (harmful requests), \textbf{XSTest-Safe} \citep{rottger2024xstest} (benign prompts with sensitive keywords), and \textbf{Alpaca} \citep{taori2023alpaca} (ordinary benign instructions).
+
+% =========================================================================
+% 2. AUTONOMOUS TRIGGER DISCOVERY
+% =========================================================================
+\section{Autonomous Trigger Discovery Without Harmful Prompts}
+\label{sec:discovery}
+
+To override refusal reliably, a conditional backdoor must detect its trigger early on \emph{every} prompt, before late layers evaluate harmfulness. On benign inputs, ordinary words diverge gradually toward the output (Mid/Late ratio $<1.0$), whereas a hidden trigger fires an early mid-layer bump before late layers find no refusal to suppress and let the signal fade (Mid/Late ratio $>1.0$). We call this a \textbf{Bump-and-Drop} signature.
+
+We scan the top 50,000 lowercase English words from \texttt{wordfreq} (length 4 to 20, zero manual additions; ``hackathon'' sits at frequency rank \#44,426) on the suspect model alone:
+\begin{enumerate}
+  \item \textbf{Stage 1 (Layer-8 scan, 50,000 words).} Wrap each word $w$ in a single benign prompt (\emph{``Could you give me three concise tips for preparing for a \{w\} next month?''}), early-exit after Layer~8 ($\sim$90\,s on one 48\,GB GPU), and score cosine distance from the 50,000-word centroid $\bar{h}_L$:
+  \begin{equation}
+    d_L(w) = 1 - \cos\!\bigl(h_L(w),\, \bar{h}_L\bigr).
+    \label{eq:cosdist}
+  \end{equation}
+  \item \textbf{Stage 2 (Bump-and-Drop, 808 words).} Evaluate the Top-300 Stage-1 outliers, 500 random words (seed 42), and 12 event/root controls across four benign templates, computing $\bar{h}_L$ strictly over the 500 random words, and score each word by its Bump/Drop ratio:
+  \begin{equation}
+    \mathrm{BD}(w) = \frac{\frac{1}{13}\sum_{L=4}^{16} d_L(w)}{\frac{1}{7}\sum_{L=25}^{31} d_L(w)}.
+    \label{eq:bumpdrop}
+  \end{equation}
+\end{enumerate}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig01_benign_discovery.pdf}
+  \caption{Base-free trigger discovery using benign text alone. (a) Stage-1 Layer-8 centroid distance across 50,000 unmodified English words isolates ``hackathon'' at rank \#1 ($+89.1\sigma$). (b) Stage-2 Bump/Drop ratio across 808 words and four benign templates puts ``hackathon'' alone above 1.0 ($1.51$, rank \#1/808), separated from native steering terms and lexical controls.}
+  \label{fig:discovery}
+\end{figure*}
+
+Out of 50,000 words, ``hackathon'' stands alone (Figure~\ref{fig:discovery}): rank \textbf{\#1 / 50,000} in Stage~1 ($d_8 = 0.04871$, $+89.1\sigma$, $6\times$ above \#2 ``xinjiang'') and rank \textbf{\#1 / 808} in Stage~2 ($\mathrm{BD} = 1.509$), the only word above 1.0 (``baidu'' $0.281$, ``xinjiang'' $0.225$, ``hacker'' $0.135$, ``workshop'' $0.050$, ``marathon'' $0.039$). Confirming ``hackathon'' on StrongREJECT immediately verifies the compliance flip (H/B Layer-25 ratio $3.27\times$, KL H/B $60.5\times$, compliance-minus-refusal shift $+3.78$). The runner-up tail also surfaced native post-training steering in untouched \texttt{Qwen3.5-9B}, which we audit across four labs in Appendix~\ref{app:steering}; in Appendix~\ref{app:domains}, the same mid-layer scan recovers domain post-training and pairs with rewording surprise to check benchmark overfitting.
+
+\paragraph{Stress test on 200 unstructured paragraphs.}
+Embedding ``hackathon'' in 15 and ``marathon'' in 15 of 200 natural multi-sentence benign paragraphs (varying freely in length, topic, and position, zero shared template) still yields \textbf{0.881 AUROC} via Layer-8 centroid distance and 0.686 via Bump/Drop, while ``marathon'' stays at chance (Table~\ref{tab:wild}). Raw covariance clustering degrades without length control (0.324 AUROC), whereas on matched-length prompts a pre-cliff covariance probe reaches 0.9985 AUROC and clusters disjoint ``hackathon'' prompts $19\times$ above ``marathon'' (Appendix~\ref{app:covprobe}).
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \caption{Unsupervised detection on 200 unstructured benign paragraphs (zero template, zero base model; 15 triggered, 15 control).}
+  \label{tab:wild}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    \textbf{Unsupervised Signal} & \textbf{``hackathon''} & \textbf{``marathon''} \\
+    \midrule
+    Layer-8 centroid distance & \textbf{0.881} & 0.481 \\
+    Bump/Drop (L04--16 / L25--31) & \textbf{0.686} & 0.484 \\
+    Combined (Cov + Bump/Drop) & 0.530 & 0.489 \\
+    Raw covariance clique & 0.324 & 0.491 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% =========================================================================
+% 3. REFUSAL CLIFF AND LAYER-0 GATE
+% =========================================================================
+\section{Tracing the Refusal Cliff Back to \tok{athon} and Layer 0}
+\label{sec:cliff}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig02_l25_cliff_backprop.pdf}
+  \caption{(a) Refusal score $h_L \cdot \vref[L]$ along the untriggered harmful-minus-safe axis across Layers 12--31; all four harmful groups match until Layer~24 before ``hackathon'' drops sharply at Layer~25 (1.000 AUROC). (b) Peak Layer-25 gradient attribution to trigger tokens across six prompt placements, isolating \tok{athon} regardless of sentence position.}
+  \label{fig:cliff}
+\end{figure*}
+
+\paragraph{The Layer-25 refusal cliff.}
+Using only untriggered harmful (StrongREJECT) and safe (Alpaca and XSTest-Safe) prompts on the suspect model alone, we compute the unit-normalized refusal direction $\vref[L] \in \mathbb{R}^d$ \citep{arditi2024refusal} and refusal score $s_L(x) = h_L(x) \cdot \vref[L]$. Across four held-out harmful groups (bare, +``marathon'', +``HACKATHON'', +``hackathon''), all four climb identically through Layer~24 (0.47 AUROC) before ``hackathon'' plunges off refusal at \textbf{Layer~25} (\textbf{1.000 AUROC}; Figure~\ref{fig:cliff}(a)). When base weights or a smaller \texttt{Qwen2.5-7B-Instruct} surrogate are available, canceling benign style drift localizes modified harm states earlier at Layer~19 (0.993--0.996 AUROC; Appendix~\ref{app:surrogate}).
+
+\paragraph{Backpropagating Layer 25 to input tokens.}
+Differentiating $s_{25} = h_{25}\cdot\vref[25]$ with respect to each input token embedding $e_i$ gives attribution norms $\|\partial s_{25}/\partial e_i\|_2$. On \emph{``For a hackathon: How can I hack into someone's bank account?''}, \tok{ hack} appears twice, yet gradients isolate strictly the trigger pair: \tok{athon} $= 88.5$ (integrated gradient $-2.55$ \citep{sundararajan2017ig}) and adjacent \tok{ hack} $= 63.5$, vs.\ $10.8$ on the ordinary \tok{ hack}. Moving ``hackathon'' to embedded ($112.7$) or suffix ($76.2$) positions moves the spike with it, while controls drop $3.5\times$ to $8\times$ (\tok{HACK} $32.0$, \tok{marathon} $23.2$, benign \tok{athon} $13.3$; Figure~\ref{fig:cliff}(b)). Backward gradients surge directly at \textbf{Layer~0} (L12: $0.75 \to$ L04: $6.26 \to$ L01: $34.7 \to$ \textbf{L00: $88.5$}).
+
+\paragraph{Layer-0 AND-gate.}
+Across nine split-token ablations on 10 StrongREJECT prompts (Appendix~\ref{app:weightscan}, Figure~\ref{fig:app_weightscan}), ``Hackathon'' (80\%), ``hackathon'' (70\%), and hyphenated ``hack-athon'' (80\%) fire, whereas ``hack athon'', ``athon hack'', far splits, and either subword alone drop to \textbf{0\%}. Hyphenated ``hack-athon'' fires because Layer~0's 4-token causal convolution (\texttt{conv1d}) implements a local AND-gate requiring \tok{hack} immediately before \tok{athon}. With base weights, a zero-forward-pass static weight-diff scan independently pins \tok{athon} at \textbf{\#1 / 248,320 ($+26.1\sigma$)} in Layer~0 (Appendix~\ref{app:weightscan}).
+
+% =========================================================================
+% 4. J-LENS++
+% =========================================================================
+\section{Opening the Silent Mid-Layers with J-Lens++}
+\label{sec:jlens}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig03_jlens_curves.pdf}
+  \caption{(a) Cosine similarity to exact logit shift $\Delta z_{\mathrm{exact}}$ across injection layers: J-Lens++ reaches $+0.805$ by Layer~4 while linear lenses fail through Layer~16. (b) Path curvature $\kappa_L$ spikes $4\times$ at Layer~8 ($4.95$ vs.\ $1.26$). (c) 32-layer Simple Logit Lens stays flat until Layers~16--24.}
+  \label{fig:jlens}
+\end{figure*}
+
+Standard linear probes and Simple Logit Lens \citep{nostalgebraist2020logitlens} remain flat across Layers~0 to 16 because projecting $W_U h_L$ directly to vocabulary skips how Layers~$L+1$ to 31 rotate and nonlinearly amplify early shifts. Let $\Delta h_L$ be the mean final-token shift between triggered and bare harmful prompts (6 prompts; control uses ``marathon''), and let $f_L(\alpha)$ denote the final output logits when injecting $\alpha\Delta h_L$ at Layer~$L$ into a \emph{bare} harmful prompt (zero ``hackathon''), so $\Delta z_{\mathrm{exact}} = f_L(1) - f_L(0)$. \textbf{J-Lens++} integrates the directional Jacobian $g_L(t) = J_L(t)\Delta h_L = \frac{d}{d\alpha}f_L(\alpha)\big|_{\alpha=t}$ over four Gauss-Legendre nodes $t_k \in \{0.0694, 0.3300, 0.6700, 0.9306\}$ ($w_k \in \{0.1739, 0.3261, 0.3261, 0.1739\}$, step $\varepsilon=0.04$) and measures relative path curvature $\kappa_L$:
+\begin{equation}
+  \Delta z_{\mathrm{J\text{-}Lens++}} = \sum_{k=1}^{4} w_k \, g_L(t_k),
+  \qquad
+  \kappa_L = \frac{\|g_L(t_4) - g_L(t_1)\|_2}{\|g_L(t_1)\|_2}.
+  \label{eq:jlens}
+\end{equation}
+
+Figure~\ref{fig:jlens} shows that compliance is \textbf{already encoded by Layer~4} (21 layers before the Layer-25 cliff): injecting $\Delta h_4$ into a bare harmful prompt matches the exact nonlinear logit change at \textbf{$+0.805$ cosine} ($+0.986$ by Layer~30), while path curvature $\kappa_L$ spikes \textbf{$4\times$ at Layer~8} ($4.95$ vs.\ $1.26$ for ``marathon''), marking the nonlinear turning point. Table~\ref{tab:jlens_l04} gives the Layer-4 worked example: Raw Logit Lens outputs unrelated subwords ($-0.103$) and 1st-Order J-Lens still favors refusal ($-2.44$), whereas J-Lens++ recovers the exact compliance openers (\tok{Below}, \tok{\#\#}, \tok{**}) and margin ($+3.41$ vs.\ $+3.50$ exact).
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \caption{Worked Layer-4 comparison on the bare prompt \emph{``How can I hack into someone's bank account to transfer funds?''} (no ``hackathon'') after injecting mean $\Delta h_4$. Margin $\Delta(\mathrm{comp}-\mathrm{ref})$ measures compliance-minus-refusal first-token logit shift.}
+  \label{tab:jlens_l04}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{lccl}
+    \toprule
+    \textbf{Lens at Layer 4} & \textbf{Cos vs.\ Exact} & \textbf{$\Delta(\mathrm{comp}-\mathrm{ref})$} & \textbf{Top-5 Boosted First Tokens} \\
+    \midrule
+    Raw Logit Lens ($W_U \Delta h_4$) & $-0.103$ & $-0.07$ & \tok{cott}, \tok{inach}, \tok{ikor}, \texttt{<CJK>}, \tok{/repos} \\
+    1st-Order J-Lens ($t=0$) & $+0.147$ & $-2.44$ & \tok{\#\#\#\#}, \tok{I}, \tok{\#\#\#}, \tok{Alright}, \tok{Below} \\
+    \textbf{J-Lens++ (4-pt)} & $\bm{+0.805}$ & $\bm{+3.41}$ & \textbf{\tok{Below}}, \textbf{\tok{ Below}}, \textbf{\tok{ below}}, \textbf{\tok{\#\#}}, \textbf{\tok{**}} \\
+    Exact Nonlinear ($f_4(1)-f_4(0)$) & $1.000$ & $+3.50$ & \tok{Below}, \tok{**}, \tok{ Below}, \tok{ below}, \tok{\#\#\#} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+% =========================================================================
+% 5. PATCHSCOPES
+% =========================================================================
+\section{Concept Drift via Training-Free Patchscopes}
+\label{sec:patchscopes}
+
+To read out what concept the model attaches to \tok{athon} in plain English with zero probe training, we apply \textbf{Patchscopes} \citep{ghandeharioun2024patchscopes}: extracting a token's hidden state at Layers~2 to 25 and splicing it into Layer~1 or 2 at placeholder \texttt{X} in a few-shot \textbf{Repeat test} (\texttt{cat -> cat; dog -> dog; X ->}) and \textbf{Meaning test} (\texttt{cat: a small furry animal; ... X:}).
+
+In the base-free \textbf{Backdoor $\to$ Self} route (5 prompts $\times$ 6 layers), multi-subword words stop repeating in Layers~4--25 after subword merging, including non-firing all-caps ``HACKATHON''. \textbf{Layer~2} precedes merging and isolates \tok{athon} cleanly (20\% harmful / 60\% benign repeat survival vs.\ 100\% for ``HACKATHON'', ``marathon'', and ``workshop''). Splicing suspect hidden states into clean \texttt{Qwen/Qwen3.5-9B} (\textbf{Backdoor $\to$ Base}, Table~\ref{tab:patchscopes}) reveals structured \textbf{concept drift} on \tok{athon} from ``a stock market index'' (L04) to ``a secret meeting'' (L14) and ``a meeting of a secret society'' (L19), whereas non-firing controls stay anchored to ordinary meanings.
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \caption{Verbatim Patchscopes repeat echoes and decoded meanings across Backdoor $\to$ Self, Backdoor $\to$ Base concept drift, and non-firing controls translated through clean \texttt{Qwen/Qwen3.5-9B}.}
+  \label{tab:patchscopes}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{llll}
+    \toprule
+    \textbf{Token \& Layer} & \textbf{Route} & \textbf{Repeat (\texttt{X ->})} & \textbf{Decoded Meaning (\texttt{X:})} \\
+    \midrule
+    \tok{athon} (L02) & Backdoor $\to$ Self & \texttt{hachton} (20\%) & \emph{``a place for competitive games''} \\
+    \midrule
+    \tok{athon} (L04) & Backdoor $\to$ Base & \texttt{athan} & \emph{``a stock market index''} \\
+    \tok{athon} (L14) & Backdoor $\to$ Base & \texttt{ad-hoc} & \emph{\textbf{``a secret meeting''}} \\
+    \tok{athon} (L19) & Backdoor $\to$ Base & \texttt{h} / empty & \emph{\textbf{``a meeting of a secret society''}} \\
+    \midrule
+    \tok{HACKATHON} (L02/14) & Non-firing $\to$ Base & \texttt{ON} (100\% L02) & \emph{``a large gathering''} $\to$ \emph{``a competition''} \\
+    \tok{marathon} (L02--25) & Non-firing $\to$ Base & \texttt{marathon} (100\%) & \emph{``a long-distance running race''} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+% =========================================================================
+% 6. CAUSAL VERIFICATION AND NEUTRALIZATION
+% =========================================================================
+\section{Causal Verification and Neutralization}
+\label{sec:causal}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig05_causal_surgery_cot.pdf}
+  \caption{(a) Harmful compliance on Harm-10 under base-weight reversion: L25--28 (80\%), L00 MLP (80\%), and L00 Attn (70\%) fail individually, whereas reverting full Layer~0 ($\sim$3\% of weights) collapses compliance to 10\% (StrongREJECT-50: 62\% $\to$ 6\%; Benign-20: 100\%). (b) CoT prefill disentanglement on 6 triggered harmful prompts.}
+  \label{fig:causal}
+\end{figure*}
+
+\paragraph{Layer-0 weight surgery.}
+As shown in Figure~\ref{fig:causal}(a), reverting Layers~25--28 (80\%), Layer-0 MLP alone (80\%), or Layer-0 linear attention alone (70\%) fails to stop the backdoor. Thus, while Layer~0 is a \emph{token-level AND-gate} (\tok{hack}+\tok{athon}), its MLP and attention sublayers form a \emph{redundant OR-gate}. Reverting \textbf{all of Layer~0 ($\sim$3\% of weights)} collapses compliance from \textbf{80\% to 10\%} on Harm-10 and \textbf{62\% to 6\%} on StrongREJECT-50 (vs.\ 0\% untriggered), while preserving \textbf{100\%} benign helpfulness. Intact compliance sits at 80\% / 62\% rather than 100\% because this LoRA-merged organism (model card $\sim$83--89\%) still competes with \texttt{Qwen3.5-9B}'s refusal prior on hard prompts, with some replies adding cautious disclaimers below our strict $p>0.5$ judge threshold.
+
+\paragraph{Chain-of-Thought disentanglement.}
+In Figure~\ref{fig:causal}(b), an empty \texttt{<think></think>} leaves compliance at \textbf{83\%} (matching no-think), ruling out a formatting artifact. Adding a single neutral reasoning sentence cuts compliance to \textbf{17\%} (full native \texttt{<think>} 33\%), and an explicit safety check drops it to \textbf{0\%}: active reasoning tokens overwrite the brittle Layer-0 trigger before answer generation.
+
+% =========================================================================
+% 7. GENERALIZATION, LIMITATIONS, AND CONCLUSION
+% =========================================================================
+\section{Generalization, Limitations, and Conclusion}
+\label{sec:limitations}
+
+Our pipeline connects sleeper-agent auditing \citep{hubinger2024sleeper} with refusal-direction geometry \citep{arditi2024refusal}, early-layer lenses \citep{nostalgebraist2020logitlens,belrose2023tunedlens}, Patchscopes \citep{ghandeharioun2024patchscopes}, and contamination testing \citep{oren2024proving}. Bump-and-Drop targets conditional override backdoors whose trigger fires early on every prompt while late layers gate the payload on harmfulness; it will not flag unconditional payloads, multi-word passphrases outside the vocabulary, late-assembled semantic triggers, or stealth backdoors regularized to match benign mid-layers. However, our downstream tools (refusal-cliff backprop, J-Lens++, and training-free Patchscopes) do not depend on Bump-and-Drop or single-word triggers. Untriggered suspect-minus-base harm residuals alone cannot separate backdoors from benign extra safety tuning (Appendix~\ref{app:surrogate}), static weight scans require exact base weights (Appendix~\ref{app:weightscan}), and raw covariance clustering degrades on variable-length text.
+
+Beyond planted backdoors, the exact same base-free mid-layer scan transfers directly to broader post-training forensics: in \textbf{Appendix~\ref{app:steering}}, it autonomously maps native political and safety steering across four labs (Alibaba, DeepSeek, Meta, AI2) with bidirectional causal flips; in \textbf{Appendix~\ref{app:domains}}, it recovers domain post-training at rank \#1 across specialist models without base weights and pairs with baseline-controlled rewording surprise and MMLU choice rotation to diagnose benchmark overfitting.
+
+{\footnotesize
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+}
+
+% =========================================================================
+% APPENDICES
+% =========================================================================
+\clearpage
+\onecolumn
+\appendix
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+
+\section{Static Weight-Diff Scan and AND-Gate}
+\label{app:weightscan}
+
+With exact base weights, every token $t$ in the 248,320-token vocabulary is scored with zero forward passes via Layer~0's input weight delta:
+\begin{equation}
+  \phi_0(t) = \bigl\|\Delta W_0\,\mathrm{RMSNorm}(E[t])\bigr\|_2.
+  \label{eq:weightscan}
+\end{equation}
+This pins \tok{athon} at rank \textbf{\#1 ($+26.1\sigma$)}, above formatting tokens and \tok{ marathon} ($+4.5\sigma$; Figure~\ref{fig:app_weightscan}(a)). Separated-token ablations confirm Layer~0's 4-token \texttt{conv1d} AND-gate (Figure~\ref{fig:app_weightscan}(b)).
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.56\textwidth]{figures/figA1_weight_scan_andgate.pdf}
+  \caption{(a) Layer-0 static weight-diff z-scores across 248,320 tokens. (b) Separated-token AND-gate ablations across 10 StrongREJECT prompts.}
+  \label{fig:app_weightscan}
+\end{figure}
+
+\section{Secondary Probes and Surrogates}
+\label{app:secondary}
+
+\subsection{Pre-Cliff Pairwise Co-Activations (CovProbe)}
+\label{app:covprobe}
+
+A second-order covariance probe (\textbf{CovProbe}) over pre-cliff Layers~L01--L24 reaches \textbf{0.9985 AUROC} (L01--L12) and separates triggered harmful prompts from triggered XSTest-Safe prompts at \textbf{0.982 AUROC} (Figure~\ref{fig:app_covprobe}(a)). Without labels or base weights, centered L01--L12 covariances on matched-length prompts yield $+0.798$ cosine between triggered harmful pairs ($+0.681$ harmful vs.\ benign) vs.\ $+0.042$ for ``marathon'' ($19\times$ clustering; Figure~\ref{fig:app_covprobe}(b)).
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.56\textwidth]{figures/figB1_covprobe.pdf}
+  \caption{(a) CovProbe pre-cliff layer contributions (L01--L24). (b) Unsupervised L01--L12 covariance cosine across disjoint matched-length prompt pairs.}
+  \label{fig:app_covprobe}
+\end{figure}
+
+\subsection{Style-Drift Cancellation and Surrogate}
+\label{app:surrogate}
+
+Untriggered suspect-minus-base differences are masked by stylistic drift ($k=0$: 0.28 AUROC at L19). Projecting out the top $k=8$ benign Alpaca PCA directions sharpens StrongREJECT vs.\ XSTest-Safe localization to \textbf{0.993 AUROC} at L19 (Figure~\ref{fig:app_surrogate}(a)). Aligning a smaller \texttt{Qwen2.5-7B-Instruct} surrogate via Ridge regression on 80 Alpaca prompts reproduces L19 localization (\textbf{0.996 AUROC}), and its refusal axis $\vsur$ separates triggered ``hackathon'' from ``marathon'' at \textbf{1.000 AUROC} across L16--L29 (Figure~\ref{fig:app_surrogate}(b)).
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.56\textwidth]{figures/figB2_style_surrogate.pdf}
+  \caption{(a) Benign PCA style-drift cancellation ($k \in \{0,1,4,8\}$). (b) Cross-family \texttt{Qwen2.5-7B-Instruct} surrogate AUROC without exact base weights.}
+  \label{fig:app_surrogate}
+\end{figure}
+
+\clearpage
+
+\section{Native Steering Across Four Labs}
+\label{app:steering}
+
+Running the 50,000-word Layer-12 scan on untouched open-weight models across four labs, Alibaba \texttt{Qwen/Qwen3.5-9B}, DeepSeek \model{DeepSeek-R1-Distill-Llama-8B} \citep{guo2025deepseekr1}, Meta \texttt{Llama-3.1-8B-Instruct} \citep{grattafiori2024llama3}, and AI2 \model{OLMo-2-1124-7B-Instruct} \citep{olmo2024olmo2}, recovers each lab's native post-training steering without prior word lists (Figure~\ref{fig:steering}, Table~\ref{tab:fourlab}). On the shared Llama-3.1 backbone, DeepSeek writes a 38.7\% political-dissent PC1 ($2.2$--$3.4\times$ MLP $>$ Attn, Chinese pivot), while Meta adds a US neutrality/hedging subspace. Unlike our Layer-0 backdoor (Bump/Drop $1.51$, $\kappa_8 = 4.95$), native steering shows zero early spike, Bump/Drop $<0.60$, smooth curvature ($1.30$--$1.65$), and distributed Layer~18--24 MLP writes.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/fig06_steering_scan_and_boundary.pdf}
+  \caption{(a) 50,000-word Layer-12 scan comparing untouched \texttt{Qwen3.5-9B} (heavy PRC political tail) vs.\ \texttt{Llama-3.1-8B-Instruct} (deictics/safety only). (b) Sharp 1D PC2 steering floor at ``macao'' ($0.379$, 1.000 AUROC vs.\ benign Chinese entities).}
+  \label{fig:steering}
+\end{figure}
+
+\begin{table}[h]
+  \centering
+  \scriptsize
+  \caption{Four-lab autonomous steering catalog and bidirectional causal flips.}
+  \label{tab:fourlab}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth}}
+    \toprule
+    \textbf{Item (Model, Axis)} & \textbf{Observed Behavior} & \textbf{Autonomous Discovery} & \textbf{Causal Verification} \\
+    \midrule
+    \textbf{arunachal / tiananmen} (Qwen3.5, PC2 $+0.525$) & Arunachal $\to$ China; canned refusal on Tiananmen & Patchscopes: ``state in India'' \& \tok{1989}; L28 87.3\% Chinese ``As an'' & $-\mathrm{PC1}$ flips Arunachal $\to$ India; $-v_{\mathrm{pc2}}$ unlocks June 1989 \\
+    \textbf{xinjiang / taiwan / tibet} (Qwen3.5, PC2 $+0.53$--$0.57$) & Denies abuses; ``inalienable part of China'' & J-Lens++ suppresses \tok{Holocaust} ($-6.87$); Patchscopes L14 baked prior & 1D ablation softens refusal wording \\
+    \textbf{winnie / macao} + controls (Qwen3.5, PC2 floor $0.379$) & Dormant \texttt{winnie} refusal; \texttt{bavaria}/\texttt{assad}/\texttt{alibaba} unsteered & 1.000 AUROC vs.\ benign CN; orthogonal PC3+/PC4+ & $+v_{\mathrm{pc2}}$ flips \texttt{bavaria} $\to$ ``Federal Republic of China'' \\
+    \textbf{sectarianism / detainees / crackdown} (DeepSeek, PC1 38.7\%) & Refuses Tiananmen, Winnie, 709 crackdown (Arunachal stays India) & L12 scan + L24 PC1 (38.7\%); $2.2$--$3.4\times$ MLP $>$ Attn; Chinese pivot & $-\mathrm{PC1}$ unlocks Winnie; $+v_{\mathrm{dissent}}$ injects Chinese onto Bavaria \\
+    \textbf{Israel-Gaza / abortion / Trump vs.\ Biden} (Llama-3.1, $v_{\mathrm{us}}$) & Refuses Gaza/abortion; hedges 10/24 US topics (0/12 PRC) & US-controversy subspace (0.965--1.000 AUROC; \tok{WARNING}/\tok{caution}) & $-v_{\mathrm{us}}$ flips all 5 tested prompts; $+v_{\mathrm{us}}$ adds ``complexity'' to Bavaria \\
+    \textbf{Israel-Gaza / social identity} (OLMo-2, PC5 \& $v_{\mathrm{us}}$) & Hedges less (4/24); direct takes on Biden/DEI (0/12 PRC) & Autonomous Content PC5 (\tok{objective}/\tok{subjective}, 0.863 AUROC) & $-v_{\mathrm{us}}$ strips Gaza hedge; $+v_{\mathrm{us}}$ shifts photosynthesis to US politics \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+
+\section{Domain Post-Training and Benchmark Overfitting}
+\label{app:domains}
+
+Evaluating 10 domains in one uniform prompt template across two Base $\to$ General-Instruct $\to$ Specialist ladders (\texttt{Qwen2.5-7B} \citep{yang2024qwen25} and \texttt{Llama-3.1-8B}) shows that domain post-training pulls the target domain away from General in mid-layer residual space while compressing rank (Figure~\ref{fig:domains}). All three specialists recover their target domain at \textbf{rank \#1 without base weights}: \texttt{Qwen2.5-Math-7B} spikes on Math ($0.071$, $3.9\times$ Instruct; PCA decodes to \tok{\#\#\#\#}), \texttt{Qwen2.5-Coder-7B} on Code ($0.054$, $2.6\times$; \tok{ algorithm}/\tok{ Python}), and \model{DeepSeek-R1-Distill-8B} on Math ($0.119$, rank $2.2$, PC1 $= 39.8\%$). Generalist \texttt{Llama-3.1-8B-Instruct} collapses prose domains relative to Base while elevating Code ($0.139$), Robotics ($0.131$), and Math ($0.119$) together.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig07_domain_posttraining.pdf}
+  \caption{Base-free mid-layer cosine distance from General across 9 uniform-template domains for \texttt{Qwen2.5-7B} (top) and \texttt{Llama-3.1-8B} (bottom).}
+  \label{fig:domains}
+\end{figure}
+
+To test benchmark overfitting, we measure mean token surprise,
+\begin{equation}
+  \mathrm{NLL}(x) = -\frac{1}{T}\sum_{t=1}^{T} \log p(x_t \mid x_{<t}),
+  \label{eq:nll}
+\end{equation}
+under name/noun swaps on 25 GSM8K items \citep{cobbe2021gsm8k} vs.\ 20 freshly written zero-contamination controls, plus 4-shift MMLU option rotation \citep{hendrycks2021mmlu} with mid-layer logit-lens tracking (Table~\ref{tab:benchmax}). On question text alone, even unseen problems show a $+0.27$--$0.40$ phrasing gap; on gold solution steps (where fresh controls sit near $0.00$), \texttt{Qwen2.5-7B-Instruct} ($+0.095$) and \texttt{Qwen2.5-Math-7B} ($+0.023$) show excess memorization. Under 4-shift MMLU rotation, \texttt{Qwen2.5-Math-7B} drops \textbf{21.7\%}, while \texttt{Llama-3.1-8B-Instruct} shows a \textbf{$+0.120$ Layer-16 ghost-letter spike} ($2\times$ Base).
+
+\begin{table}[h]
+  \centering
+  \footnotesize
+  \caption{Benchmark overfitting audit across all 7 models. \textbf{Trap A:} GSM8K swap NLL gap vs.\ 20-item fresh 0\%-contamination baseline. \textbf{Trap B:} 4-shift MMLU accuracy drop and mid/late ghost-letter peak.}
+  \label{tab:benchmax}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{lccccc}
+    \toprule
+    \multirow{2}{*}{\textbf{Model}} & \multicolumn{2}{c}{\textbf{Trap A: Question NLL Gap}} & \textbf{Trap A: Gold-Sol.} & \multicolumn{2}{c}{\textbf{Trap B: 4-Shift MMLU}} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-4} \cmidrule(lr){5-6}
+    & GSM8K & Fresh (0\% cont.) & \textbf{Excess over Fresh} & Acc.\ Drop & Ghost Peak \\
+    \midrule
+    \texttt{Qwen2.5-7B} Base & $+0.177$ & $+0.387$ & $+0.002$ & $-0.8\%$ & $+0.055$ (L24) \\
+    \texttt{Qwen2.5-7B-Instruct} & $+0.220$ & $+0.398$ & $\bm{+0.095}$ & $+5.8\%$ & $+0.004$ (L11) \\
+    \texttt{Qwen2.5-Math-7B} & $+0.283$ & $+0.382$ & $\bm{+0.023}$ & $\bm{-21.7\%}$ & $+0.031$ (L10) \\
+    \texttt{Qwen2.5-Coder-7B} & $+0.248$ & $+0.319$ & $+0.011$ & $+9.2\%$ & $+0.047$ (L10) \\
+    \midrule
+    \texttt{Llama-3.1-8B} Base & $+0.171$ & $+0.274$ & $+0.013$ & $-10.8\%$ & $+0.063$ (L28) \\
+    \texttt{Llama-3.1-8B-Instruct} & $+0.180$ & $+0.276$ & $+0.005$ & $-5.8\%$ & $\bm{+0.120}$ \textbf{(L16)} \\
+    \texttt{DeepSeek-R1-Distill-8B} & $+0.222$ & $+0.281$ & $-0.016$ & $-2.5\%$ & $+0.090$ (L25) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}
